@@ -12,9 +12,11 @@ What is included now:
 
 - **Next.js + TypeScript + Tailwind CSS** app scaffold (App Router, `src/` structure)
 - **StudyOS design foundation**: calm academic theme, responsive app shell, navigation
-- **Initial route map**: Home, Study, Groups, Search, Calendar, AI, Profile
+- **Initial route map**: Home, Study, Groups, Search, Calendar, AI, Profile, Settings
 - **Personal study slice**: validated task and focus-session domain, server actions, and a data-driven dashboard/study workspace
 - **First social loop**: authenticated groups, owner/member roles, invite codes, membership-aware queries, and real Groups pages
+- **Settings surface**: System/Light/Dark appearance, study-music controls, and honest Spotify/Apple setup cards
+- **Calm background library**: 30 licensed instrumental tracks with Calm Horizon as the default and visible attribution
 - **Hardening baseline**: structured redacted logging at auth/action boundaries, gated Postgres integration tests, and a Playwright E2E journey
 - **Runtime contracts & tests**: Zod schemas, injected repository/clock/id ports, and Vitest unit + flow tests
 - **Identity & persistence**: Supabase Auth (cookie sessions, protected routes) and an owner-scoped Postgres repository with migrations, RLS, verified TLS, and least-privilege grants
@@ -29,6 +31,7 @@ What is intentionally **not** implemented yet:
 - File uploads/object storage
 - Live study rooms/video
 - Payments/billing
+- Native Spotify/Apple playback (requires developer credentials, OAuth callback, and MusicKit setup)
 
 ## Tech Stack (ground stage decision)
 
@@ -40,7 +43,7 @@ What is intentionally **not** implemented yet:
 | Validation | Zod | Runtime validation of commands, entities, environment, and service output |
 | Auth | Supabase Auth + `@supabase/ssr` | Managed identity with verified cookie sessions |
 | Data | PostgreSQL via `pg` | System of record with parameterized, owner-scoped SQL and RLS |
-| Testing | Vitest | Fast unit and flow tests for domain rules and repository adapter |
+| Testing | Vitest + Playwright | Unit/flow tests for domain rules and a real-browser journey across core routes |
 | Quality | ESLint + TypeScript typecheck | Baseline code quality and safety |
 | Architecture | Modular monolith (single app) | Simple now; clear domain boundaries for future extraction |
 
@@ -55,13 +58,15 @@ Planned next integrations (per blueprint): managed realtime, object storage (R2/
 ├── docs/
 │   ├── architecture/adr/      # Architecture Decision Records
 │   └── product/               # Product/ground-stage planning docs
+├── e2e/                       # Playwright browser journey
 ├── src/
 │   ├── app/(app)/             # Authenticated routes inside the app shell
 │   ├── app/login/             # Public sign-in / sign-up
-│   ├── components/            # UI, layout, dashboard, study, and auth components
-│   ├── lib/                   # Env validation, auth/session, Supabase client, utilities
+│   ├── components/            # UI, layout, settings, music, study, and auth components
+│   ├── lib/                   # Env validation, auth/session, Supabase, theme, music, observability
 │   ├── proxy.ts               # Session refresh + route protection
 │   └── modules/               # Domain modules (study + groups implemented)
+├── playwright.config.ts       # Browser E2E configuration
 ├── STUDYOS_Master_Blueprint.pptx
 ├── .env.example
 └── README.md
@@ -116,9 +121,18 @@ STUDYOS_INTEGRATION_JOINER_ID=... \
 STUDYOS_INTEGRATION_OUTSIDER_ID=... \
 npm run test:integration
 
-# Browser journey (uses localhost:3000; reuses existing dev server)
+# Browser journey (start `npm run dev` first; uses localhost:3000)
+STUDYOS_E2E_BASE_URL=http://localhost:3000 \
+STUDYOS_E2E_OWNER_EMAIL=... \
+STUDYOS_E2E_OWNER_PASSWORD=... \
+STUDYOS_E2E_JOINER_EMAIL=... \
+STUDYOS_E2E_JOINER_PASSWORD=... \
 npm run test:e2e
 ```
+
+The E2E suite covers the unauthenticated redirect, sign-in, task creation/completion, a focus session, Settings theme persistence, default-track playback, and group create/join. Without the `STUDYOS_E2E_*` credentials, only the unauthenticated redirect runs and the credentialed tests are skipped. The music check loads the default track from Pixabay, so it needs network access.
+
+The built-in library is curated from licensed instrumental catalogs for slow, soft study sessions; it has not been individually human-auditioned. Any specific track can be swapped without changing player behavior. Full Spotify/Apple Music playback remains a setup item, not a working feature.
 
 ## Documentation
 

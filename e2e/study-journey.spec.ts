@@ -107,7 +107,7 @@ test.describe("authenticated owner", () => {
     await page.getByRole("button", { name: "Open study music player" }).click();
 
     await expect(page.getByText("Study Music", { exact: true })).toBeVisible();
-    await expect(page.getByText("Calm Horizon")).toBeVisible();
+    await expect(page.getByText("Calm Horizon").first()).toBeVisible();
     await page.getByRole("button", { name: "Play music" }).click();
 
     const audio = page.locator("audio");

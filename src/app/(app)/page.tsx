@@ -3,6 +3,7 @@ import { ComingUp } from "@/components/dashboard/coming-up";
 import { GroupsPreview } from "@/components/dashboard/groups-preview";
 import { ProgressPanel } from "@/components/dashboard/progress-panel";
 import { TodaysPlan } from "@/components/dashboard/todays-plan";
+import { MotivationTicker } from "@/components/ui/motivation-ticker";
 import { getAuthenticatedOwnerId } from "@/lib/auth/session";
 import { getGroupService } from "@/modules/groups/server/instance";
 import { getStudyService } from "@/modules/study/server/instance";
@@ -22,6 +23,7 @@ export default async function HomePage(): Promise<React.ReactNode> {
 
   return (
     <div className="space-y-6">
+      <MotivationTicker />
       <DashboardHero stats={dashboard.stats} pendingCount={pendingCount} />
 
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
