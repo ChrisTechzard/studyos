@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { AuthActionState } from "@/components/auth/action-state";
 import { isAuthConfigured } from "@/lib/env";
+import { logger } from "@/lib/observability/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const CONFIG_ERROR = "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.";
@@ -14,6 +15,7 @@ export async function signInAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   if (!isAuthConfigured()) {
+    logger.error("auth.sign_in.failed", { reason: "not_configured" });
     return { status: "error", message: CONFIG_ERROR };
   }
 
@@ -23,9 +25,11 @@ export async function signInAction(
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error !== null) {
+    logger.warn("auth.sign_in.failed", { status: error.status });
     return { status: "error", message: toAuthMessage(error.message) };
   }
 
+  logger.info("auth.sign_in.succeeded");
   revalidatePath("/", "layout");
   redirect("/");
 }
@@ -35,6 +39,7 @@ export async function signUpAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   if (!isAuthConfigured()) {
+    logger.error("auth.sign_up.failed", { reason: "not_configured" });
     return { status: "error", message: CONFIG_ERROR };
   }
 
@@ -49,13 +54,16 @@ export async function signUpAction(
   });
 
   if (error !== null) {
+    logger.warn("auth.sign_up.failed", { status: error.status });
     return { status: "error", message: toAuthMessage(error.message) };
   }
 
   if (data.session === null) {
+    logger.info("auth.sign_up.confirmation_required");
     return { status: "success", message: "Account created. Check your email to confirm, then sign in." };
   }
 
+  logger.info("auth.sign_up.succeeded");
   revalidatePath("/", "layout");
   redirect("/");
 }
@@ -66,6 +74,7 @@ export async function signOutAction(): Promise<void> {
     await supabase.auth.signOut();
   }
 
+  logger.info("auth.sign_out.succeeded");
   revalidatePath("/", "layout");
   redirect("/login");
 }

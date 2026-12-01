@@ -23,6 +23,8 @@ Establish a clean, buildable foundation for StudyOS before implementing core pro
 - Delivered the first social loop: groups, owner/member roles, invite-code creation/rotation, membership-aware queries, and a real Groups surface
 - Added `0003_groups.sql` with RLS policies, a recursion-safe membership helper, and least-privilege grants
 - Extracted shared `Clock`/`IdGenerator`, `QueryExecutor`, and one verified pooler pool for reuse across modules
+- Added provider-agnostic structured logging with redaction for auth and study/group server-action failures (ADR 0005)
+- Added gated Postgres integration tests for study and groups, plus a Playwright E2E journey for sign-up, study, and group join
 
 ## Explicit Non-Goals (for this stage)
 
@@ -35,14 +37,14 @@ Establish a clean, buildable foundation for StudyOS before implementing core pro
 
 ## Recommended Next Slice (vertical slice)
 
-**Target: verification and observability baseline**
+**Target: group depth and production hardening**
 
-The personal and social loops are both authenticated and durable. The next slice should harden them before adding more group depth:
+The personal and social loops are authenticated, durable, and now have a baseline hardening layer. The next slice should deepen the social product:
 
-1. **Browser E2E** - Playwright journey for sign-up → task → focus session → group create → join with invite code
-2. **Gated integration tests** - run the same service flows against Postgres in CI when credentials are available
-3. **Observability baseline** - provider-agnostic structured logging for auth, server actions, and typed service failures
-4. **Group depth** - then add discussions, shared resources, and role/moderation rules as a new domain slice
+1. **Group discussions/resources** - scoped posts or shared resources with the same domain/service/repository pattern
+2. **Membership management** - leave group, ownership transfer, and moderation rules as explicit domain decisions
+3. **Hosted observability** - wire the `Logger` port to a real provider with sampling and alerting
+4. **CI verification** - run gated integration/E2E suites in a credentialed environment
 
 ## Exit Criteria for Ground Stage
 
@@ -68,3 +70,11 @@ The personal and social loops are both authenticated and durable. The next slice
 - Verified Supabase REST RLS: members read their groups, non-members see none, and `anon` receives no group or membership rows.
 - Verified authenticated HTTP routes: `/groups` and a group detail page returned 200, `/groups` redirected unauthenticated requests to `/login`, `/login` redirected authenticated requests to `/`, and live groups rendered in the list and dashboard preview.
 - `npm run typecheck`, `npm run lint`, `npm test -- --run` (35/35), and the production build passed.
+
+## Verification Status (2026-12-01)
+
+- Added ADR 0005 and a provider-agnostic structured logger with redaction; auth and study/group server actions log typed failures only.
+- Added gated Postgres integration tests (`src/modules/study/study.integration.test.ts`, `src/modules/groups/groups.integration.test.ts`) and Playwright config/E2E journey (`e2e/study-journey.spec.ts`).
+- `npm run typecheck`, `npm run lint`, and `npm test -- --run` passed (38/38).
+- Gated integration tests passed against real Postgres/Supabase (2/2) using the configured smoke users.
+- Playwright E2E is implemented but did not complete in this run: the sign-up action stayed pending on `/login`; this needs a stable credentialed browser/network environment to confirm end-to-end.

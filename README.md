@@ -15,6 +15,7 @@ What is included now:
 - **Initial route map**: Home, Study, Groups, Search, Calendar, AI, Profile
 - **Personal study slice**: validated task and focus-session domain, server actions, and a data-driven dashboard/study workspace
 - **First social loop**: authenticated groups, owner/member roles, invite codes, membership-aware queries, and real Groups pages
+- **Hardening baseline**: structured redacted logging at auth/action boundaries, gated Postgres integration tests, and a Playwright E2E journey
 - **Runtime contracts & tests**: Zod schemas, injected repository/clock/id ports, and Vitest unit + flow tests
 - **Identity & persistence**: Supabase Auth (cookie sessions, protected routes) and an owner-scoped Postgres repository with migrations, RLS, verified TLS, and least-privilege grants
 - **Architecture docs**: ADRs and ground-stage plan
@@ -105,6 +106,20 @@ npm test
 npm run build
 ```
 
+### Additional tests
+
+```bash
+# Real Postgres/Supabase flow (gated)
+RUN_INTEGRATION_TESTS=1 \
+STUDYOS_INTEGRATION_OWNER_ID=... \
+STUDYOS_INTEGRATION_JOINER_ID=... \
+STUDYOS_INTEGRATION_OUTSIDER_ID=... \
+npm run test:integration
+
+# Browser journey (uses localhost:3000; reuses existing dev server)
+npm run test:e2e
+```
+
 ## Documentation
 
 - [Ground Stage Plan](./docs/product/ground-stage.md)
@@ -112,6 +127,7 @@ npm run build
 - [ADR 0002 - Personal Study Domain Slice](./docs/architecture/adr/0002-personal-study-domain-slice.md)
 - [ADR 0003 - Auth and Postgres Adapter](./docs/architecture/adr/0003-auth-and-postgres-adapter.md)
 - [ADR 0004 - Groups and Membership](./docs/architecture/adr/0004-groups-and-membership.md)
+- [ADR 0005 - Observability Baseline](./docs/architecture/adr/0005-observability-baseline.md)
 - [Master Blueprint](./STUDYOS_Master_Blueprint.pptx)
 
 ## Roadmap Direction

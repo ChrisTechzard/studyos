@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { StudyActionState } from "@/components/study/action-state";
 import { TaskIdSchema, SessionIdSchema } from "@/modules/study/domain";
 import { getAuthenticatedOwnerId } from "@/lib/auth/session";
-import { toSafeErrorMessage } from "@/modules/study/errors";
+import { logger } from "@/lib/observability/logger";
+import { StudyError, toSafeErrorMessage } from "@/modules/study/errors";
 import { getStudyService } from "@/modules/study/server/instance";
 
 export async function createTaskAction(
@@ -26,6 +27,7 @@ export async function createTaskAction(
     revalidateStudyPages();
     return { status: "success", message: "Task added to today's plan." };
   } catch (error: unknown) {
+    logFailure("create_task", error);
     return { status: "error", message: toSafeErrorMessage(error) };
   }
 }
@@ -45,6 +47,7 @@ export async function completeTaskAction(
     revalidateStudyPages();
     return { status: "success", message: "Task completed." };
   } catch (error: unknown) {
+    logFailure("complete_task", error);
     return { status: "error", message: toSafeErrorMessage(error) };
   }
 }
@@ -61,6 +64,7 @@ export async function startSessionAction(
     revalidateStudyPages();
     return { status: "success", message: "Focus session started." };
   } catch (error: unknown) {
+    logFailure("start_session", error);
     return { status: "error", message: toSafeErrorMessage(error) };
   }
 }
@@ -80,6 +84,7 @@ export async function endSessionAction(
     revalidateStudyPages();
     return { status: "success", message: "Focus session recorded." };
   } catch (error: unknown) {
+    logFailure("end_session", error);
     return { status: "error", message: toSafeErrorMessage(error) };
   }
 }
@@ -101,4 +106,20 @@ function toIsoString(localDateTime: string): string {
 
   const parsed = new Date(localDateTime);
   return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
+}
+
+/** Records only the typed code and safe message; never form values or raw errors. */
+function logFailure(action: string, error: unknown): void {
+  const event = `study.${action}.failed`;
+  const context = {
+    action,
+    code: error instanceof StudyError ? error.code : "UNKNOWN",
+    message: toSafeErrorMessage(error),
+  };
+
+  if (error instanceof StudyError) {
+    logger.warn(event, context);
+  } else {
+    logger.error(event, context);
+  }
 }

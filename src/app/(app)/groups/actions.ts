@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import type { GroupsActionState } from "@/components/groups/action-state";
 import { getAuthenticatedOwnerId } from "@/lib/auth/session";
+import { logger } from "@/lib/observability/logger";
 import { GroupIdSchema } from "@/modules/groups/domain";
-import { toSafeGroupErrorMessage } from "@/modules/groups/errors";
+import { GroupError, toSafeGroupErrorMessage } from "@/modules/groups/errors";
 import { getGroupService } from "@/modules/groups/server/instance";
 
 export async function createGroupAction(
@@ -33,6 +34,7 @@ export async function createGroupAction(
       message: `Group created. Invite code: ${created.inviteCode}`,
     };
   } catch (error: unknown) {
+    logFailure("create_group", error);
     return { status: "error", message: toSafeGroupErrorMessage(error) };
   }
 }
@@ -49,6 +51,7 @@ export async function joinGroupAction(
     revalidateGroupPages();
     return { status: "success", message: `Joined ${joined.group.name}.` };
   } catch (error: unknown) {
+    logFailure("join_group", error);
     return { status: "error", message: toSafeGroupErrorMessage(error) };
   }
 }
@@ -71,6 +74,7 @@ export async function regenerateInviteCodeAction(
       message: `New invite code: ${rotated.inviteCode}`,
     };
   } catch (error: unknown) {
+    logFailure("regenerate_invite_code", error);
     return { status: "error", message: toSafeGroupErrorMessage(error) };
   }
 }
@@ -83,4 +87,20 @@ function revalidateGroupPages(): void {
 function readFormString(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
+}
+
+/** Records only the typed code and safe message; never form values or raw errors. */
+function logFailure(action: string, error: unknown): void {
+  const event = `groups.${action}.failed`;
+  const context = {
+    action,
+    code: error instanceof GroupError ? error.code : "UNKNOWN",
+    message: toSafeGroupErrorMessage(error),
+  };
+
+  if (error instanceof GroupError) {
+    logger.warn(event, context);
+  } else {
+    logger.error(event, context);
+  }
 }
