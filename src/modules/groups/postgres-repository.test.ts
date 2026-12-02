@@ -48,6 +48,7 @@ function groupRow(overrides: QueryResultRow = {}): QueryResultRow {
     description: null,
     invite_code_hash: hashInviteCode("AAAAAAAAAAAA"),
     created_at: new Date("2026-11-27T09:00:00.000Z"),
+    archived_at: null,
     ...overrides,
   };
 }
@@ -122,6 +123,7 @@ describe("PostgresGroupRepository", () => {
       description: null,
       inviteCodeHash: hashInviteCode("AAAAAAAAAAAA"),
       createdAt: clock.now().toISOString(),
+      archivedAt: null,
     } as const;
     const member = {
       id: OWNER_MEMBERSHIP_ID,
@@ -135,7 +137,7 @@ describe("PostgresGroupRepository", () => {
     await repository.saveMember({ ...member, id: MembershipIdSchema.parse(member.id), groupId: GroupIdSchema.parse(member.groupId), userId: UserIdSchema.parse(member.userId) });
 
     expect(calls[0]?.sql).toContain("public.groups.owner_id = excluded.owner_id");
-    expect(calls[0]?.params).toHaveLength(9);
+    expect(calls[0]?.params).toHaveLength(10);
     expect(calls[1]?.sql).toContain("public.group_members.group_id = excluded.group_id");
     expect(calls[1]?.params).toHaveLength(5);
   });

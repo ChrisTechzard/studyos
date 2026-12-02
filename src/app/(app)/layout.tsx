@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getContentService } from "@/modules/content/server/instance";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,6 @@ export default async function AppLayout({ children }: AppLayoutProps): Promise<R
   }
 
   const userInitial = user.email.trim().charAt(0).toUpperCase() || "?";
-  return <AppShell userInitial={userInitial}>{children}</AppShell>;
+  const tracks = await getContentService().listMusicTracks();
+  return <AppShell userInitial={userInitial} tracks={tracks}>{children}</AppShell>;
 }

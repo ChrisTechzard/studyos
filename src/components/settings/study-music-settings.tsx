@@ -1,7 +1,7 @@
 "use client";
 
 import { Music2, Power } from "lucide-react";
-import { MUSIC_CREDITS, STUDY_TRACKS } from "@/lib/music/tracks";
+import { MUSIC_CREDITS } from "@/lib/music/tracks";
 
 function openPlayer(): void {
   window.dispatchEvent(new Event("studyos:music-open"));
@@ -11,7 +11,7 @@ function stopMusic(): void {
   window.dispatchEvent(new Event("studyos:music-stop"));
 }
 
-export function StudyMusicSettings() {
+export function StudyMusicSettings({ trackCount }: { readonly trackCount: number }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -21,7 +21,7 @@ export function StudyMusicSettings() {
         <div>
           <h2 className="text-lg font-semibold">Study music</h2>
           <p className="text-sm text-muted-foreground">
-            {STUDY_TRACKS.length} slow, soft instrumentals are built in. Your track, volume and on/off choice are saved
+            {trackCount} slow, soft instrumentals are available. Your track, volume and on/off choice are saved
             automatically.
           </p>
         </div>

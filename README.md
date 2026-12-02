@@ -18,6 +18,8 @@ What is included now:
 - **Settings surface**: System/Light/Dark appearance, study-music controls, and honest Spotify/Apple setup cards
 - **Calm background library**: 30 licensed instrumental tracks with Calm Horizon as the default and visible attribution
 - **Hardening baseline**: structured redacted logging at auth/action boundaries, gated Postgres integration tests, and a Playwright E2E journey
+- **Operations console**: allowlisted `/admin` with user/group lookup, soft archive/restore with an audit trail, and managed music/motivation content
+- **Managed content fallback**: database-backed tracks and ticker messages with the built-in library as a safe fallback
 - **Runtime contracts & tests**: Zod schemas, injected repository/clock/id ports, and Vitest unit + flow tests
 - **Identity & persistence**: Supabase Auth (cookie sessions, protected routes) and an owner-scoped Postgres repository with migrations, RLS, verified TLS, and least-privilege grants
 - **Architecture docs**: ADRs and ground-stage plan
@@ -62,10 +64,11 @@ Planned next integrations (per blueprint): managed realtime, object storage (R2/
 ├── src/
 │   ├── app/(app)/             # Authenticated routes inside the app shell
 │   ├── app/login/             # Public sign-in / sign-up
-│   ├── components/            # UI, layout, settings, music, study, and auth components
-│   ├── lib/                   # Env validation, auth/session, Supabase, theme, music, observability
+│   ├── app/admin/             # Allowlisted operations console (separate shell)
+│   ├── components/            # UI, layout, settings, music, study, groups, admin, and auth components
+│   ├── lib/                   # Env validation, auth/session/admin, Supabase, theme, content, music, observability
 │   ├── proxy.ts               # Session refresh + route protection
-│   └── modules/               # Domain modules (study + groups implemented)
+│   └── modules/               # Domain modules (study, groups, content, admin)
 ├── playwright.config.ts       # Browser E2E configuration
 ├── STUDYOS_Master_Blueprint.pptx
 ├── .env.example
@@ -96,7 +99,17 @@ DATABASE_PASSWORD=...   # Raw database password; do not URL-encode it here
 DATABASE_SSL=require
 ```
 
-Download the Supabase root CA from **Database → Settings → SSL Configuration** and save it as `certs/prod-ca-2021.crt`. Then apply `database/migrations/0001_initial.sql`, `database/migrations/0002_least_privilege_grants.sql`, and `database/migrations/0003_groups.sql`.
+Download the Supabase root CA from **Database → Settings → SSL Configuration** and save it as `certs/prod-ca-2021.crt`. Then apply `database/migrations/0001_initial.sql`, `database/migrations/0002_least_privilege_grants.sql`, `database/migrations/0003_groups.sql`, and `database/migrations/0004_admin_console.sql`.
+
+To enable the admin console, add one or both allowlists to `.env.local` and restart the server:
+
+```env
+STUDYOS_ADMIN_USER_IDS=your-supabase-user-id
+# or
+STUDYOS_ADMIN_EMAILS=operator@example.com
+```
+
+An empty allowlist grants nobody. The Profile page shows an **Admin console** link only for allowlisted accounts.
 
 Use the **Session pooler** connection string, not the direct connection, on IPv4-only networks. The sign-in page renders setup instructions until the Supabase values exist.
 
@@ -127,10 +140,12 @@ STUDYOS_E2E_OWNER_EMAIL=... \
 STUDYOS_E2E_OWNER_PASSWORD=... \
 STUDYOS_E2E_JOINER_EMAIL=... \
 STUDYOS_E2E_JOINER_PASSWORD=... \
+STUDYOS_E2E_ADMIN_EMAIL=... \
+STUDYOS_E2E_ADMIN_PASSWORD=... \
 npm run test:e2e
 ```
 
-The E2E suite covers the unauthenticated redirect, sign-in, task creation/completion, a focus session, Settings theme persistence, default-track playback, and group create/join. Without the `STUDYOS_E2E_*` credentials, only the unauthenticated redirect runs and the credentialed tests are skipped. The music check loads the default track from Pixabay, so it needs network access.
+The E2E suite covers the unauthenticated redirect, sign-in, task creation/completion, a focus session, Settings theme persistence, saved music-preference hydration, default-track playback, group create/join, and admin access. The admin checks require a server started with `STUDYOS_ADMIN_USER_IDS` or `STUDYOS_ADMIN_EMAILS`; the non-operator check expects the joiner to be outside that allowlist. Without the `STUDYOS_E2E_*` credentials, only the unauthenticated redirect runs and the credentialed tests are skipped. The music check loads the default track from Pixabay, so it needs network access.
 
 The built-in library is curated from licensed instrumental catalogs for slow, soft study sessions; it has not been individually human-auditioned. Any specific track can be swapped without changing player behavior. Full Spotify/Apple Music playback remains a setup item, not a working feature.
 
@@ -142,6 +157,8 @@ The built-in library is curated from licensed instrumental catalogs for slow, so
 - [ADR 0003 - Auth and Postgres Adapter](./docs/architecture/adr/0003-auth-and-postgres-adapter.md)
 - [ADR 0004 - Groups and Membership](./docs/architecture/adr/0004-groups-and-membership.md)
 - [ADR 0005 - Observability Baseline](./docs/architecture/adr/0005-observability-baseline.md)
+- [ADR 0006 - Admin Console](./docs/architecture/adr/0006-admin-console.md)
+- [Admin Console Design](./docs/product/admin-console-design.md)
 - [Master Blueprint](./STUDYOS_Master_Blueprint.pptx)
 
 ## Roadmap Direction

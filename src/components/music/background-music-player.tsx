@@ -1,25 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Music2, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
-import { MUSIC_CREDITS, STUDY_TRACKS } from "@/lib/music/tracks";
+import { MUSIC_CREDITS, STUDY_TRACKS, type MusicTrack } from "@/lib/music/tracks";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "studyos-music";
-const PREFS_VERSION = 3;
+const PREFS_CHANGE_EVENT = "studyos:music-prefs";
+const PREFS_VERSION = 4;
 
 type MusicPrefs = {
   version: number;
   enabled: boolean;
   volume: number;
-  trackIndex: number;
+  trackId: string;
 };
 
 const DEFAULT_PREFS: MusicPrefs = {
   version: PREFS_VERSION,
   enabled: false,
   volume: 0.35,
-  trackIndex: 0,
+  trackId: STUDY_TRACKS[0].id,
 };
 
 function loadPrefs(): MusicPrefs {
@@ -27,45 +28,111 @@ function loadPrefs(): MusicPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<MusicPrefs>;
-    const sameVersion = parsed.version === PREFS_VERSION;
-    const trackIndex = sameVersion
-      && typeof parsed.trackIndex === "number"
-      && parsed.trackIndex >= 0
-      && parsed.trackIndex < STUDY_TRACKS.length
-      ? parsed.trackIndex
-      : 0;
+    const parsed = JSON.parse(raw) as {
+      version?: unknown;
+      enabled?: unknown;
+      volume?: unknown;
+      trackId?: unknown;
+      trackIndex?: unknown;
+    };
+    const trackId = resolveTrackId(parsed);
     const volume = typeof parsed.volume === "number" ? Math.min(1, Math.max(0, parsed.volume)) : DEFAULT_PREFS.volume;
     const enabled = typeof parsed.enabled === "boolean" ? parsed.enabled : false;
-    return { version: PREFS_VERSION, enabled, volume, trackIndex };
+    return { version: PREFS_VERSION, enabled, volume, trackId };
   } catch {
     return DEFAULT_PREFS;
   }
 }
 
-function savePrefs(prefs: MusicPrefs): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+/** Version 3 stored an array index; migrate it once to the stable track id. */
+function resolveTrackId(parsed: {
+  version?: unknown;
+  trackId?: unknown;
+  trackIndex?: unknown;
+}): string {
+  if (parsed.version === PREFS_VERSION && typeof parsed.trackId === "string" && parsed.trackId.length > 0) {
+    return parsed.trackId;
+  }
+
+  if (
+    typeof parsed.trackIndex === "number"
+    && Number.isInteger(parsed.trackIndex)
+    && parsed.trackIndex >= 0
+    && parsed.trackIndex < STUDY_TRACKS.length
+  ) {
+    return STUDY_TRACKS[parsed.trackIndex].id;
+  }
+
+  return DEFAULT_PREFS.trackId;
 }
 
-export function BackgroundMusicPlayer() {
+let cachedPrefs: MusicPrefs | null = null;
+let cachedRaw: string | null | undefined;
+
+function savePrefs(prefs: MusicPrefs): void {
+  const raw = JSON.stringify(prefs);
+  cachedPrefs = prefs;
+  cachedRaw = raw;
+  localStorage.setItem(STORAGE_KEY, raw);
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+function getServerSnapshot(): MusicPrefs {
+  return DEFAULT_PREFS;
+}
+
+function getPrefsSnapshot(): MusicPrefs {
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+
+  if (cachedPrefs === null || raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedPrefs = loadPrefs();
+  }
+
+  return cachedPrefs;
+}
+
+function subscribePrefs(onStoreChange: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === STORAGE_KEY) onStoreChange();
+  };
+
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(PREFS_CHANGE_EVENT, onStoreChange);
+
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(PREFS_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+export function BackgroundMusicPlayer({
+  tracks = STUDY_TRACKS,
+}: {
+  readonly tracks?: readonly MusicTrack[];
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const failedTracksRef = useRef(0);
-  const [prefs, setPrefs] = useState<MusicPrefs>(loadPrefs);
+  const prefs = useSyncExternalStore(subscribePrefs, getPrefsSnapshot, getServerSnapshot);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const track = STUDY_TRACKS[prefs.trackIndex] ?? STUDY_TRACKS[0];
+  const library = tracks.length > 0 ? tracks : STUDY_TRACKS;
+  const storedIndex = library.findIndex((item) => item.id === prefs.trackId);
+  const trackIndex = storedIndex >= 0 ? storedIndex : 0;
+  const track = library[trackIndex] ?? library[0];
+
+  function updatePrefs(patch: Partial<MusicPrefs>): void {
+    savePrefs({ ...getPrefsSnapshot(), ...patch });
+  }
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = prefs.volume;
   }, [prefs.volume]);
-
-  useEffect(() => {
-    savePrefs(prefs);
-  }, [prefs]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -85,7 +152,7 @@ export function BackgroundMusicPlayer() {
         audio.currentTime = 0;
       }
       setIsPlaying(false);
-      setPrefs((current) => ({ ...current, enabled: false }));
+      updatePrefs({ enabled: false });
     };
 
     window.addEventListener("studyos:music-open", openPlayer);
@@ -99,11 +166,11 @@ export function BackgroundMusicPlayer() {
   async function playTrack(index: number, autoplay: boolean): Promise<void> {
     const audio = audioRef.current;
     if (!audio) return;
-    const safeIndex = (index + STUDY_TRACKS.length) % STUDY_TRACKS.length;
-    setPrefs((current) => ({ ...current, trackIndex: safeIndex, enabled: true }));
+    const safeIndex = (index + library.length) % library.length;
+    updatePrefs({ trackId: library[safeIndex].id, enabled: true });
     setError(null);
-    if (audio.src !== STUDY_TRACKS[safeIndex].src) {
-      audio.src = STUDY_TRACKS[safeIndex].src;
+    if (audio.src !== library[safeIndex].src) {
+      audio.src = library[safeIndex].src;
       audio.load();
     }
     if (autoplay) {
@@ -126,7 +193,7 @@ export function BackgroundMusicPlayer() {
       return;
     }
     if (!prefs.enabled) {
-      setPrefs((current) => ({ ...current, enabled: true }));
+      updatePrefs({ enabled: true });
     }
     if (!audio.src) {
       audio.src = track.src;
@@ -148,25 +215,25 @@ export function BackgroundMusicPlayer() {
       audio.currentTime = 0;
     }
     setIsPlaying(false);
-    setPrefs((current) => ({ ...current, enabled: false }));
+    updatePrefs({ enabled: false });
   }
 
   function setVolume(volume: number): void {
     const value = Math.min(1, Math.max(0, volume));
-    setPrefs((current) => ({ ...current, volume: value }));
+    updatePrefs({ volume: value });
   }
 
   function handleError(): void {
     setIsPlaying(false);
-    if (failedTracksRef.current >= STUDY_TRACKS.length - 1) {
+    if (failedTracksRef.current >= library.length - 1) {
       failedTracksRef.current = 0;
       setError("Study music is unavailable right now. Please try again later.");
-      setPrefs((current) => ({ ...current, enabled: false }));
+      updatePrefs({ enabled: false });
       return;
     }
     failedTracksRef.current += 1;
     setError("Track unavailable, skipping.");
-    void playTrack(prefs.trackIndex + 1, prefs.enabled);
+    void playTrack(trackIndex + 1, prefs.enabled);
   }
 
   const muted = prefs.volume === 0;
@@ -177,7 +244,7 @@ export function BackgroundMusicPlayer() {
         ref={audioRef}
         src={track.src}
         preload="none"
-        onEnded={() => void playTrack(prefs.trackIndex + 1, true)}
+        onEnded={() => void playTrack(trackIndex + 1, true)}
         onError={handleError}
         onPlaying={() => {
           failedTracksRef.current = 0;
@@ -208,7 +275,7 @@ export function BackgroundMusicPlayer() {
             <div className="mb-3 flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => void playTrack(prefs.trackIndex - 1, true)}
+                onClick={() => void playTrack(trackIndex - 1, true)}
                 className={iconBtnClass}
                 aria-label="Previous track"
               >
@@ -224,7 +291,7 @@ export function BackgroundMusicPlayer() {
               </button>
               <button
                 type="button"
-                onClick={() => void playTrack(prefs.trackIndex + 1, true)}
+                onClick={() => void playTrack(trackIndex + 1, true)}
                 className={iconBtnClass}
                 aria-label="Next track"
               >
@@ -267,8 +334,8 @@ export function BackgroundMusicPlayer() {
             ) : null}
 
             <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
-              {STUDY_TRACKS.map((item, index) => {
-                const active = index === prefs.trackIndex;
+              {library.map((item, index) => {
+                const active = index === trackIndex;
                 return (
                   <button
                     key={item.id}

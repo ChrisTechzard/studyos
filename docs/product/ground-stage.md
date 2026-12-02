@@ -11,7 +11,7 @@ Establish a clean, buildable foundation for StudyOS before implementing core pro
 - Implemented responsive app shell and primary navigation
 - Created placeholder routes for core product areas: Home, Study, Groups, Search, Calendar, AI, Profile
 - Added initial design tokens reflecting the blueprint direction (calm, academic, navy/indigo)
-- Documented architectural decisions (ADRs 0001–0003)
+- Documented architectural decisions (ADRs 0001–0006)
 - Added basic quality scripts: lint, typecheck, test, build
 - Delivered the personal study vertical slice: Zod contracts, repository ports, service rules, typed errors, and Vitest unit + flow tests
 - Wired the Home dashboard and Study workspace to the service through server actions
@@ -24,7 +24,12 @@ Establish a clean, buildable foundation for StudyOS before implementing core pro
 - Added `0003_groups.sql` with RLS policies, a recursion-safe membership helper, and least-privilege grants
 - Extracted shared `Clock`/`IdGenerator`, `QueryExecutor`, and one verified pooler pool for reuse across modules
 - Added provider-agnostic structured logging with redaction for auth and study/group server-action failures (ADR 0005)
-- Added gated Postgres integration tests for study and groups, plus a Playwright E2E journey for sign-up, study, and group join
+- Delivered a Settings surface for appearance, study-music controls, and honest Spotify/Apple setup cards
+- Added a 30-track licensed calm-music library with Calm Horizon as the default and visible attribution
+- Added gated Postgres integration tests for study and groups, plus a Playwright E2E journey for auth, study, settings/music, and group create/join
+- Delivered a minimal allowlisted admin console with overview, user/group lookup, group detail, and managed music/motivation content (ADR 0006)
+- Added soft group archive/restore with an atomic `admin_audit_log` entry; archived groups disappear from student lists, detail pages, and invite joins
+- Moved study-music and ticker content into database tables with static fallback; music preferences now store a stable track id and migrate version-3 indexes once
 
 ## Explicit Non-Goals (for this stage)
 
@@ -34,6 +39,17 @@ Establish a clean, buildable foundation for StudyOS before implementing core pro
 - No file upload/storage pipeline
 - No live video rooms
 - No billing/payments
+- No native Spotify/Apple playback; the Settings cards document setup requirements only
+- No general-purpose CMS, media uploads, billing admin, impersonation, or fine-grained operator roles
+
+## Verification Status (2026-12-02)
+
+- Applied `0004_admin_console.sql` in a transaction. Verified `groups.archived_at` exists, 6 motivation messages and 30 music tracks were seeded, and browser roles (`anon`, `authenticated`, `PUBLIC`) hold no grants on the new content/audit tables.
+- Unit tests pass 51/51, including allowlist parsing, content fallback, and admin service validation/moderation.
+- Gated integration tests pass 4/4 against live Postgres, including admin search, archive/restore, audit rows, student-side group hiding, and seeded content reads.
+- Playwright E2E passes 9/9 with a temporary operator allowlist: unauthenticated redirect, study, settings/music hydration and playback, non-operator `/admin` 404, operator admin surfaces, and group create/join.
+- `npm run lint`, `npm run typecheck`, and `npm run build` pass; the production build includes `/admin`, `/admin/users`, `/admin/groups`, `/admin/groups/[id]`, and `/admin/content` as dynamic routes.
+- The browser run used a temporary dev-server allowlist; the allowlist is environment-only and grants nobody when empty. The local server was restarted without it afterward.
 
 ## Recommended Next Slice (vertical slice)
 
@@ -74,7 +90,9 @@ The personal and social loops are authenticated, durable, and now have a baselin
 ## Verification Status (2026-12-01)
 
 - Added ADR 0005 and a provider-agnostic structured logger with redaction; auth and study/group server actions log typed failures only.
-- Added gated Postgres integration tests (`src/modules/study/study.integration.test.ts`, `src/modules/groups/groups.integration.test.ts`) and Playwright config/E2E journey (`e2e/study-journey.spec.ts`).
-- `npm run typecheck`, `npm run lint`, and `npm test -- --run` passed (38/38).
+- Added gated Postgres integration tests (`src/modules/study/study.integration.test.ts`, `src/modules/groups/groups.integration.test.ts`) and a Playwright browser journey (`e2e/study-journey.spec.ts`).
+- Added the Settings page, theme persistence, study-music controls, and the 30-track calm library with Calm Horizon as the default.
+- `npm run test:e2e` passed 7/7 with credentialed test users; a credential-free run passes the unauthenticated redirect and skips the six credentialed tests. The browser suite includes a regression check that saved music preferences hydrate without a mismatch.
+- `npm run typecheck`, `npm run lint`, `npm test -- --run` (38/38), and `npm run build` passed.
 - Gated integration tests passed against real Postgres/Supabase (2/2) using the configured smoke users.
-- Playwright E2E is implemented but did not complete in this run: the sign-up action stayed pending on `/login`; this needs a stable credentialed browser/network environment to confirm end-to-end.
+- Fresh dev-server smoke checks: authenticated routes returned 200, theme persisted across reload, the default track played and stopped, the 375px layout had no horizontal overflow, and no console/page errors were observed.

@@ -57,6 +57,7 @@ export const GroupSchema = z.object({
   description: GroupDescriptionSchema.nullable(),
   inviteCodeHash: InviteCodeHashSchema,
   createdAt: IsoDateTimeSchema,
+  archivedAt: IsoDateTimeSchema.nullable(),
 });
 
 export type Group = z.infer<typeof GroupSchema>;

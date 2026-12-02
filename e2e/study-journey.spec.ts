@@ -5,7 +5,7 @@ type Credentials = {
   readonly password: string;
 };
 
-function credentialsFor(label: "OWNER" | "JOINER"): Credentials | null {
+function credentialsFor(label: "OWNER" | "JOINER" | "ADMIN"): Credentials | null {
   const email = process.env[`STUDYOS_E2E_${label}_EMAIL`];
   const password = process.env[`STUDYOS_E2E_${label}_PASSWORD`];
   return email && password ? { email, password } : null;
@@ -18,6 +18,7 @@ function required(credentials: Credentials | null): Credentials {
 
 const ownerCredentials = credentialsFor("OWNER");
 const joinerCredentials = credentialsFor("JOINER");
+const adminCredentials = credentialsFor("ADMIN");
 const credentialsHint =
   "Set STUDYOS_E2E_OWNER_EMAIL/PASSWORD and STUDYOS_E2E_JOINER_EMAIL/PASSWORD";
 
@@ -101,6 +102,34 @@ test.describe("authenticated owner", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 
+  test("saved music preferences hydrate without a mismatch", async ({ page }) => {
+    await signIn(page, required(ownerCredentials));
+    await page.goto("/settings");
+    await page.addInitScript(() => {
+      localStorage.setItem("studyos-music", JSON.stringify({
+        version: 3,
+        enabled: false,
+        volume: 0.35,
+        trackIndex: 1,
+      }));
+    });
+
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /hydrat/i.test(message.text())) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    page.on("pageerror", (error) => {
+      if (/hydrat/i.test(String(error))) hydrationErrors.push(String(error));
+    });
+
+    await page.reload();
+    await expect(page.locator("audio")).toHaveAttribute("src", /Touching%20Story/);
+    await page.waitForTimeout(500);
+    expect(hydrationErrors).toEqual([]);
+  });
+
   test("owner can play and stop the default calm track", async ({ page }) => {
     await signIn(page, required(ownerCredentials));
     await page.goto("/settings");
@@ -133,6 +162,44 @@ test.describe("authenticated owner", () => {
         return player.paused && player.currentTime === 0;
       }),
     ).toBe(true);
+  });
+});
+
+test.describe("admin access", () => {
+  test.skip(joinerCredentials === null, credentialsHint);
+
+  test("a non-operator gets a 404 from the admin console", async ({ page }) => {
+    await signIn(page, required(joinerCredentials));
+
+    const response = await page.goto("/admin");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Platform overview" })).toHaveCount(0);
+  });
+});
+
+test.describe("admin console", () => {
+  test.skip(
+    adminCredentials === null,
+    "Set STUDYOS_E2E_ADMIN_EMAIL/PASSWORD and run the app with STUDYOS_ADMIN_EMAILS",
+  );
+
+  test("an allowlisted operator can inspect the admin surfaces", async ({ page }) => {
+    await signIn(page, required(adminCredentials));
+    await page.goto("/admin");
+
+    await expect(page.getByRole("heading", { name: "Platform overview" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Admin" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Users" }).click();
+    await expect(page.getByRole("heading", { name: "Support lookup" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Groups" }).click();
+    await expect(page.getByRole("heading", { name: "Community moderation" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Content" }).click();
+    await expect(page.getByRole("heading", { name: "Music and motivation" })).toBeVisible();
+    await expect(page.getByText("Study music", { exact: true }).first()).toBeVisible();
   });
 });
 

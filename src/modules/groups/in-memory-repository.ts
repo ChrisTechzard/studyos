@@ -30,16 +30,21 @@ export function createInMemoryGroupRepository(seed: InMemoryGroupSeed = {}): Gro
 
   return {
     async findByHandle(handle: string): Promise<Group | null> {
-      const match = [...groups.values()].find((group) => group.handle === handle);
+      const match = [...groups.values()].find(
+        (group) => group.handle === handle && group.archivedAt === null,
+      );
       return cloneOrNull(match);
     },
 
     async findById(groupId: GroupId): Promise<Group | null> {
-      return cloneOrNull(groups.get(groupId));
+      const group = groups.get(groupId);
+      return group === undefined || group.archivedAt !== null ? null : cloneOrNull(group);
     },
 
     async findByInviteCodeHash(hash: InviteCodeHash): Promise<Group | null> {
-      const match = [...groups.values()].find((group) => group.inviteCodeHash === hash);
+      const match = [...groups.values()].find(
+        (group) => group.inviteCodeHash === hash && group.archivedAt === null,
+      );
       return cloneOrNull(match);
     },
 
@@ -52,7 +57,7 @@ export function createInMemoryGroupRepository(seed: InMemoryGroupSeed = {}): Gro
         }
 
         const group = groups.get(membership.groupId);
-        if (group === undefined) {
+        if (group === undefined || group.archivedAt !== null) {
           continue;
         }
 

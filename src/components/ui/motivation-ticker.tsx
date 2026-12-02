@@ -1,15 +1,11 @@
 import { Sparkles } from "lucide-react";
+import { DEFAULT_MOTIVATION_MESSAGES } from "@/lib/content/motivation";
 
-const messages = [
-  "Small steps every day lead to big results",
-  "Your future self will thank you for studying today",
-  "Focus. Learn. Grow. Repeat.",
-  "Consistency beats intensity",
-  "Every expert was once a beginner",
-  "Study smart, not just hard",
-] as const;
-
-export function MotivationTicker() {
+export function MotivationTicker({
+  messages = DEFAULT_MOTIVATION_MESSAGES,
+}: {
+  readonly messages?: readonly string[];
+}) {
   const items = [...messages, ...messages];
 
   return (

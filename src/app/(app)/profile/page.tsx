@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut, Mail, Settings2, UserRound } from "lucide-react";
+import { LogOut, Mail, Settings2, ShieldCheck, UserRound } from "lucide-react";
 import { signOutAction } from "@/app/login/actions";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
+import { isAdminUser } from "@/lib/auth/admin";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -24,13 +25,24 @@ export default async function ProfilePage(): Promise<React.ReactNode> {
         title="Your academic identity"
         description="Identity comes from your verified session; study data is scoped to your account."
         action={
-          <Link
-            href="/settings"
-            className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Settings2 className="h-4 w-4" aria-hidden="true" />
-            Preferences
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {isAdminUser(user) ? (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Admin console
+              </Link>
+            ) : null}
+            <Link
+              href="/settings"
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Settings2 className="h-4 w-4" aria-hidden="true" />
+              Preferences
+            </Link>
+          </div>
         }
       />
       <Card className="space-y-5">

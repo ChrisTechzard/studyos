@@ -23,8 +23,8 @@ import type { GroupRepository } from "@/modules/groups/ports";
 
 export type { QueryExecutor, QueryResultRow } from "@/lib/database/query-executor";
 
-const GROUP_COLUMNS = "id, owner_id, name, handle, course_label, level, description, invite_code_hash, created_at";
-const QUALIFIED_GROUP_COLUMNS = "g.id, g.owner_id, g.name, g.handle, g.course_label, g.level, g.description, g.invite_code_hash, g.created_at";
+const GROUP_COLUMNS = "id, owner_id, name, handle, course_label, level, description, invite_code_hash, created_at, archived_at";
+const QUALIFIED_GROUP_COLUMNS = "g.id, g.owner_id, g.name, g.handle, g.course_label, g.level, g.description, g.invite_code_hash, g.created_at, g.archived_at";
 const MEMBER_COLUMNS = "id, group_id, user_id, role, joined_at";
 
 /**
@@ -35,7 +35,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
   return {
     async findByHandle(handle: string): Promise<Group | null> {
       const rows = await execute(
-        `select ${GROUP_COLUMNS} from public.groups where handle = $1 limit 1`,
+        `select ${GROUP_COLUMNS} from public.groups where handle = $1 and archived_at is null limit 1`,
         [handle],
       );
       const [row] = rows;
@@ -44,7 +44,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
 
     async findById(groupId: GroupId): Promise<Group | null> {
       const rows = await execute(
-        `select ${GROUP_COLUMNS} from public.groups where id = $1 limit 1`,
+        `select ${GROUP_COLUMNS} from public.groups where id = $1 and archived_at is null limit 1`,
         [groupId],
       );
       const [row] = rows;
@@ -53,7 +53,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
 
     async findByInviteCodeHash(hash: InviteCodeHash): Promise<Group | null> {
       const rows = await execute(
-        `select ${GROUP_COLUMNS} from public.groups where invite_code_hash = $1 limit 1`,
+        `select ${GROUP_COLUMNS} from public.groups where invite_code_hash = $1 and archived_at is null limit 1`,
         [hash],
       );
       const [row] = rows;
@@ -67,6 +67,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
                 (select count(*)::int from public.group_members c where c.group_id = g.id) as member_count
          from public.groups g
          join public.group_members m on m.group_id = g.id and m.user_id = $1
+         where g.archived_at is null
          order by g.created_at desc`,
         [actorId],
       );
@@ -76,7 +77,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
     async saveGroup(group: Group): Promise<void> {
       await execute(
         `insert into public.groups (${GROUP_COLUMNS})
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          on conflict (id) do update set
            name = excluded.name,
            handle = excluded.handle,
@@ -95,6 +96,7 @@ export function createPostgresGroupRepository(execute: QueryExecutor): GroupRepo
           group.description,
           group.inviteCodeHash,
           group.createdAt,
+          group.archivedAt,
         ],
       );
     },
@@ -162,6 +164,7 @@ function mapGroupRow(row: QueryResultRow): Group {
     description: row.description ?? null,
     inviteCodeHash: row.invite_code_hash,
     createdAt: toIso(row.created_at),
+    archivedAt: row.archived_at === null || row.archived_at === undefined ? null : toIso(row.archived_at),
   });
 }
 

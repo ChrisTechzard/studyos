@@ -57,6 +57,7 @@ export class GroupService {
       description: data.description ?? null,
       inviteCodeHash: hashInviteCode(inviteCode),
       createdAt: now,
+      archivedAt: null,
     });
     const ownerMembership = GroupMemberSchema.parse({
       id: MembershipIdSchema.parse(this.idGenerator.next()),
