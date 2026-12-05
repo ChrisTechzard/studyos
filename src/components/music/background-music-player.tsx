@@ -167,10 +167,13 @@ export function BackgroundMusicPlayer({
     const audio = audioRef.current;
     if (!audio) return;
     const safeIndex = (index + library.length) % library.length;
-    updatePrefs({ trackId: library[safeIndex].id, enabled: true });
+    const next = library[safeIndex];
+    if (!next) return;
+    updatePrefs({ trackId: next.id, enabled: true });
     setError(null);
-    if (audio.src !== library[safeIndex].src) {
-      audio.src = library[safeIndex].src;
+    if (audio.src !== next.src) {
+      audio.pause();
+      audio.src = next.src;
       audio.load();
     }
     if (autoplay) {
@@ -242,7 +245,6 @@ export function BackgroundMusicPlayer({
     <>
       <audio
         ref={audioRef}
-        src={track.src}
         preload="none"
         onEnded={() => void playTrack(trackIndex + 1, true)}
         onError={handleError}
