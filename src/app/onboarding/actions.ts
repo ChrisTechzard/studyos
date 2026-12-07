@@ -6,8 +6,7 @@ import { getAuthenticatedOwnerId } from "@/lib/auth/session";
 import { getInstitutionService } from "@/modules/institution/server/instance";
 import { toSafeInstitutionErrorMessage } from "@/modules/institution/errors";
 
-export type OnboardingState = { status: "idle" | "error"; message?: string };
-export const INITIAL_ONBOARDING_STATE: OnboardingState = { status: "idle" };
+type OnboardingState = { status: "idle" | "error"; message?: string };
 
 export async function joinInstitutionAction(_prev: OnboardingState, formData: FormData): Promise<OnboardingState> {
   const userId = await getAuthenticatedOwnerId();

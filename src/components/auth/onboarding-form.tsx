@@ -2,9 +2,12 @@
 
 import { useActionState } from "react";
 import { GraduationCap, School } from "lucide-react";
-import { independentLearnerAction, joinInstitutionAction, INITIAL_ONBOARDING_STATE } from "@/app/onboarding/actions";
+import { independentLearnerAction, joinInstitutionAction } from "@/app/onboarding/actions";
 import { Card } from "@/components/ui/card";
 import type { Institution } from "@/modules/institution/domain";
+
+type OnboardingState = { status: "idle" | "error"; message?: string };
+const INITIAL_ONBOARDING_STATE: OnboardingState = { status: "idle" };
 
 export function OnboardingForm({ institutions }: { institutions: readonly Institution[] }) {
   const [state, action, isPending] = useActionState(joinInstitutionAction, INITIAL_ONBOARDING_STATE);
