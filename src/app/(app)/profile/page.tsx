@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut, Mail, Settings2, ShieldCheck, UserRound } from "lucide-react";
+import { GraduationCap, LogOut, Mail, Settings2, ShieldCheck, UserRound } from "lucide-react";
 import { signOutAction } from "@/app/login/actions";
+import { AcademicProfileForm } from "@/components/profile/academic-profile-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { isAdminUser } from "@/lib/auth/admin";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getInstitutionService } from "@/modules/institution/server/instance";
 
 export const metadata: Metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
@@ -17,6 +19,15 @@ export default async function ProfilePage(): Promise<React.ReactNode> {
   if (user === null) {
     redirect("/login");
   }
+
+  const institutionService = getInstitutionService();
+  const [activeInstitution, memberships] = await Promise.all([
+    institutionService.getActiveInstitutionForUser(user.id),
+    institutionService.listMembershipsForUser(user.id).catch(() => []),
+  ]);
+  const activeMembership = activeInstitution
+    ? memberships.find((m) => m.institutionId === activeInstitution.id) ?? null
+    : null;
 
   return (
     <div className="space-y-6">
@@ -59,16 +70,33 @@ export default async function ProfilePage(): Promise<React.ReactNode> {
           <Mail className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm">{user.email}</span>
         </div>
-        <form action={signOutAction}>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:border-danger/40 hover:text-danger"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3">
+          <GraduationCap className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <span className="text-sm">{activeInstitution ? `${activeInstitution.name}${activeInstitution.isDemo ? " (Demo)" : ""}` : "Independent learner / no active institution"}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/onboarding" className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Change institution</Link>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium transition-colors hover:border-danger/40 hover:text-danger"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
+          </form>
+        </div>
       </Card>
+
+      {activeInstitution && activeMembership ? (
+        <AcademicProfileForm institution={activeInstitution} membership={activeMembership} />
+      ) : (
+        <Card className="space-y-2">
+          <h2 className="text-lg font-semibold">Academic profile</h2>
+          <p className="text-sm text-muted-foreground">Select an institution to set your faculty, department, programme, level, year, and semester.</p>
+          <Link href="/onboarding" className="inline-flex w-fit rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Go to onboarding</Link>
+        </Card>
+      )}
     </div>
   );
 }
