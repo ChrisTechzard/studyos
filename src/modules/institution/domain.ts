@@ -98,6 +98,26 @@ export const SetMembershipStatusInputSchema = z.object({
 });
 export type SetMembershipStatusInput = z.infer<typeof SetMembershipStatusInputSchema>;
 
+export const AcademicUnitSchema = z.object({
+  id: z.string().uuid(),
+  institutionId: InstitutionIdSchema,
+  name: z.string().min(2).max(160),
+  facultyId: z.string().uuid().nullable().optional(),
+  departmentId: z.string().uuid().nullable().optional(),
+});
+export type AcademicUnit = z.infer<typeof AcademicUnitSchema>;
+
+export const CreateAcademicUnitInputSchema = z.object({
+  actorId: UserIdSchema,
+  actorEmail: z.string().email().optional().default(""),
+  institutionId: InstitutionIdSchema,
+  kind: z.enum(["faculty", "department", "programme"]),
+  name: z.string().trim().min(2).max(160),
+  facultyId: z.string().uuid().optional(),
+  departmentId: z.string().uuid().optional(),
+});
+export type CreateAcademicUnitInput = z.infer<typeof CreateAcademicUnitInputSchema>;
+
 export interface InstitutionRepository {
   listActiveInstitutions(): Promise<readonly Institution[]>;
   listAllInstitutions(): Promise<readonly Institution[]>;
@@ -109,6 +129,12 @@ export interface InstitutionRepository {
   listMembershipsForUser(userId: string): Promise<readonly InstitutionMembership[]>;
   listMembershipsByInstitution(institutionId: InstitutionId): Promise<readonly InstitutionMembership[]>;
   setMembershipStatus(input: { institutionId: InstitutionId; userId: string; status: MembershipStatus }): Promise<InstitutionMembership | null>;
+  listFaculties(institutionId: InstitutionId): Promise<readonly AcademicUnit[]>;
+  listDepartments(institutionId: InstitutionId): Promise<readonly AcademicUnit[]>;
+  listProgrammes(institutionId: InstitutionId): Promise<readonly AcademicUnit[]>;
+  createFaculty(input: { institutionId: InstitutionId; name: string }): Promise<AcademicUnit>;
+  createDepartment(input: { institutionId: InstitutionId; facultyId: string | null; name: string }): Promise<AcademicUnit>;
+  createProgramme(input: { institutionId: InstitutionId; departmentId: string | null; name: string }): Promise<AcademicUnit>;
   setActiveInstitution(userId: string, institutionId: InstitutionId | null): Promise<void>;
   setAccountType(userId: string, accountType: 'student' | 'independent'): Promise<void>;
   getActiveInstitutionForUser(userId: string): Promise<Institution | null>;

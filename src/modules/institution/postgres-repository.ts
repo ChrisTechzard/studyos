@@ -1,5 +1,6 @@
 import type { QueryExecutor, QueryResultRow } from "@/lib/database/query-executor";
 import type {
+  AcademicUnit,
   Institution,
   InstitutionId,
   InstitutionMembership,
@@ -9,7 +10,7 @@ import type {
   MembershipStatus,
   UpdateAcademicProfileInput,
 } from "@/modules/institution/domain";
-import { InstitutionSchema, InstitutionMembershipSchema } from "@/modules/institution/domain";
+import { AcademicUnitSchema, InstitutionSchema, InstitutionMembershipSchema } from "@/modules/institution/domain";
 
 export function createPostgresInstitutionRepository(execute: QueryExecutor): InstitutionRepository {
   return {
@@ -110,6 +111,30 @@ export function createPostgresInstitutionRepository(execute: QueryExecutor): Ins
       );
       return rows[0] ? mapMembership(rows[0]) : null;
     },
+    async listFaculties(institutionId) {
+      const rows = await execute(`select id, institution_id, name from public.institution_faculties where institution_id = $1 order by name asc`, [institutionId]);
+      return rows.map((r) => mapUnit(r));
+    },
+    async listDepartments(institutionId) {
+      const rows = await execute(`select id, institution_id, faculty_id, name from public.institution_departments where institution_id = $1 order by name asc`, [institutionId]);
+      return rows.map((r) => mapUnit(r));
+    },
+    async listProgrammes(institutionId) {
+      const rows = await execute(`select id, institution_id, department_id, name from public.institution_programmes where institution_id = $1 order by name asc`, [institutionId]);
+      return rows.map((r) => mapUnit(r));
+    },
+    async createFaculty(input) {
+      const rows = await execute(`insert into public.institution_faculties (institution_id, name) values ($1,$2) returning id, institution_id, name`, [input.institutionId, input.name]);
+      return mapUnit(rows[0]);
+    },
+    async createDepartment(input) {
+      const rows = await execute(`insert into public.institution_departments (institution_id, faculty_id, name) values ($1,$2,$3) returning id, institution_id, faculty_id, name`, [input.institutionId, input.facultyId, input.name]);
+      return mapUnit(rows[0]);
+    },
+    async createProgramme(input) {
+      const rows = await execute(`insert into public.institution_programmes (institution_id, department_id, name) values ($1,$2,$3) returning id, institution_id, department_id, name`, [input.institutionId, input.departmentId, input.name]);
+      return mapUnit(rows[0]);
+    },
 
     async setActiveInstitution(userId, institutionId) {
       await execute(`update public.profiles set active_institution_id = $2 where id = $1`, [userId, institutionId]);
@@ -165,6 +190,16 @@ function mapInstitution(row: QueryResultRow): Institution {
     welcomeMessage: row.welcome_message ?? null,
     status: row.status as InstitutionStatus,
     isDemo: Boolean(row.is_demo),
+  });
+}
+
+function mapUnit(row: QueryResultRow): AcademicUnit {
+  return AcademicUnitSchema.parse({
+    id: row.id,
+    institutionId: row.institution_id,
+    name: row.name,
+    facultyId: (row.faculty_id as string | null | undefined) ?? null,
+    departmentId: (row.department_id as string | null | undefined) ?? null,
   });
 }
 

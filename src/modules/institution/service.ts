@@ -1,5 +1,6 @@
 import {
   AssignInstitutionAdminInputSchema,
+  CreateAcademicUnitInputSchema,
   CreateInstitutionInputSchema,
   JoinInstitutionInputSchema,
   SetInstitutionStatusInputSchema,
@@ -175,6 +176,35 @@ export class InstitutionService {
       detail: { userId: parsed.userId, status: parsed.status, role: target.role },
     });
     return updated;
+  }
+
+  async listAcademicStructure(institutionId: string) {
+    const institution = await this.repository.getById(institutionId);
+    if (!institution || institution.status !== "active") throw new InstitutionNotFoundError("Institution not available.");
+    const [faculties, departments, programmes] = await Promise.all([
+      this.repository.listFaculties(institutionId),
+      this.repository.listDepartments(institutionId),
+      this.repository.listProgrammes(institutionId),
+    ]);
+    return { faculties, departments, programmes };
+  }
+
+  async createAcademicUnit(input: unknown) {
+    const parsed = CreateAcademicUnitInputSchema.parse(input);
+    await this.requireInstitutionManager({ id: parsed.actorId, email: parsed.actorEmail ?? "" }, parsed.institutionId);
+    if (parsed.kind === "faculty") {
+      const created = await this.repository.createFaculty({ institutionId: parsed.institutionId, name: parsed.name });
+      await this.repository.createAudit({ actorId: parsed.actorId, institutionId: parsed.institutionId, action: "academic.faculty.create", targetType: "faculty", targetId: created.id, detail: { name: parsed.name } });
+      return created;
+    }
+    if (parsed.kind === "department") {
+      const created = await this.repository.createDepartment({ institutionId: parsed.institutionId, facultyId: parsed.facultyId ?? null, name: parsed.name });
+      await this.repository.createAudit({ actorId: parsed.actorId, institutionId: parsed.institutionId, action: "academic.department.create", targetType: "department", targetId: created.id, detail: { name: parsed.name } });
+      return created;
+    }
+    const created = await this.repository.createProgramme({ institutionId: parsed.institutionId, departmentId: parsed.departmentId ?? null, name: parsed.name });
+    await this.repository.createAudit({ actorId: parsed.actorId, institutionId: parsed.institutionId, action: "academic.programme.create", targetType: "programme", targetId: created.id, detail: { name: parsed.name } });
+    return created;
   }
 
   async getManagedInstitutionForUser(actor: { id: string; email: string }): Promise<{ institution: Institution; membership: InstitutionMembership } | null> {

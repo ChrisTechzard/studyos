@@ -24,3 +24,23 @@ export async function setMembershipStatusAction(_prev: AdminActionState, formDat
     return { status: "error", message: toSafeInstitutionErrorMessage(error) };
   }
 }
+
+export async function createAcademicUnitAction(_prev: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const user = await getCurrentUser();
+  if (!user) notFound();
+  try {
+    await getInstitutionService().createAcademicUnit({
+      actorId: user.id,
+      actorEmail: user.email,
+      institutionId: String(formData.get("institutionId") ?? ""),
+      kind: String(formData.get("kind") ?? ""),
+      name: String(formData.get("name") ?? ""),
+      facultyId: String(formData.get("facultyId") ?? "") || undefined,
+      departmentId: String(formData.get("departmentId") ?? "") || undefined,
+    });
+    revalidatePath("/institution");
+    return { status: "success", message: "Academic unit created." };
+  } catch (error) {
+    return { status: "error", message: toSafeInstitutionErrorMessage(error) };
+  }
+}
