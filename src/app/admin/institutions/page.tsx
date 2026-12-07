@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Building2 } from "lucide-react";
 import { AdminEmptyState, AdminStatCard } from "@/components/admin/admin-ui";
-import { CreateInstitutionForm, InstitutionStatusForm } from "@/components/admin/institution-actions";
+import { AssignInstitutionAdminForm, CreateInstitutionForm, InstitutionStatusForm } from "@/components/admin/institution-actions";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAdminPage } from "@/lib/auth/admin";
@@ -47,7 +47,10 @@ export default async function AdminInstitutionsPage() {
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">{institution.slug}</td>
                     <td className="py-3 pr-4 text-xs">{institution.status}</td>
-                    <td className="py-3"><InstitutionStatusForm institutionId={institution.id} status={institution.status} /></td>
+                    <td className="py-3">
+                      <InstitutionStatusForm institutionId={institution.id} status={institution.status} />
+                      <AssignInstitutionAdminForm institutionId={institution.id} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

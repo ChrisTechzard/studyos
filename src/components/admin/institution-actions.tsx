@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Building2 } from "lucide-react";
-import { createInstitutionAction, setInstitutionStatusAction } from "@/app/admin/institutions/actions";
+import { assignInstitutionAdminAction, createInstitutionAction, setInstitutionStatusAction } from "@/app/admin/institutions/actions";
 import { ActionFeedback } from "@/components/study/action-feedback";
 import { INITIAL_ADMIN_ACTION_STATE } from "@/components/admin/action-state";
 import { Card } from "@/components/ui/card";
@@ -65,3 +65,19 @@ export function InstitutionStatusForm({ institutionId, status }: { institutionId
     </form>
   );
 }
+
+export function AssignInstitutionAdminForm({ institutionId }: { institutionId: string }) {
+  const [state, action, isPending] = useActionState(assignInstitutionAdminAction, INITIAL_ADMIN_ACTION_STATE);
+  return (
+    <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
+      <input type="hidden" name="institutionId" value={institutionId} />
+      <input name="userId" required placeholder="User ID (UUID)" className="w-72 rounded-lg border border-border bg-background px-2 py-1.5 text-xs" />
+      <button type="submit" disabled={isPending} className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-60">
+        {isPending ? "Assigning..." : "Assign admin"}
+      </button>
+      {state.status === "error" ? <span className="text-xs text-danger">{state.message}</span> : null}
+      {state.status === "success" ? <span className="text-xs text-success">{state.message}</span> : null}
+    </form>
+  );
+}
+

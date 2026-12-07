@@ -18,9 +18,9 @@
 
 ## Phase 2 - Institutional admin foundation
 - [x] Platform admin: institution create/list/status.
-- [ ] Institution admin assignment UI/action.
-- [ ] Membership verification/suspension workflow.
-- [ ] Institution admin console `/institution/*` scoped to membership role.
+- [x] Institution admin assignment UI/action (platform admin).
+- [x] Membership verification/suspension workflow (basic).
+- [x] Institution admin console `/institution` scoped to verified institution admin/moderator.
 - [ ] Institution profile/branding config editor.
 
 ## Phase 3 - Core student OS

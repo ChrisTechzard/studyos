@@ -42,3 +42,21 @@ export async function setInstitutionStatusAction(_prev: AdminActionState, formDa
     return { status: "error", message: toSafeInstitutionErrorMessage(error) };
   }
 }
+
+export async function assignInstitutionAdminAction(_prev: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const user = await getAdminUser();
+  if (!user) notFound();
+  try {
+    await getInstitutionService().assignInstitutionAdmin({
+      actorId: user.id,
+      actorEmail: user.email,
+      institutionId: String(formData.get("institutionId") ?? ""),
+      userId: String(formData.get("userId") ?? ""),
+    });
+    revalidatePath("/admin/institutions");
+    return { status: "success", message: "Institution admin assigned." };
+  } catch (error) {
+    return { status: "error", message: toSafeInstitutionErrorMessage(error) };
+  }
+}
+

@@ -89,6 +89,28 @@ export function createPostgresInstitutionRepository(execute: QueryExecutor): Ins
       return rows.map(mapMembership);
     },
 
+    async listMembershipsByInstitution(institutionId) {
+      const rows = await execute(
+        `select m.id, m.institution_id, m.user_id, m.role, m.status, m.is_active, m.faculty, m.department, m.programme, m.academic_level, m.academic_year, m.semester
+         from public.institution_memberships m
+         where m.institution_id = $1
+         order by m.created_at desc`,
+        [institutionId],
+      );
+      return rows.map(mapMembership);
+    },
+
+    async setMembershipStatus(input) {
+      const rows = await execute(
+        `update public.institution_memberships
+         set status = $3, updated_at = now()
+         where institution_id = $1 and user_id = $2
+         returning id, institution_id, user_id, role, status, is_active, faculty, department, programme, academic_level, academic_year, semester`,
+        [input.institutionId, input.userId, input.status],
+      );
+      return rows[0] ? mapMembership(rows[0]) : null;
+    },
+
     async setActiveInstitution(userId, institutionId) {
       await execute(`update public.profiles set active_institution_id = $2 where id = $1`, [userId, institutionId]);
     },

@@ -52,3 +52,10 @@
 - Integration test suite (`RUN_INTEGRATION_TESTS=true`) not run.
 - Playwright e2e suite not run.
 - Real membership verification workflow (not implemented).
+
+## 2026-12-07 (institution admin/membership slice)
+- `npx tsc --noEmit` PASS
+- `npm run lint` PASS
+- `npx vitest run` PASS (11 files, 51 tests)
+- `npm run build` PASS (includes `/institution`).
+- Runtime smoke after build not rerun (dev server stopped by build); route compile verified by build.

@@ -89,6 +89,15 @@ export const UpdateAcademicProfileInputSchema = z.object({
 });
 export type UpdateAcademicProfileInput = z.infer<typeof UpdateAcademicProfileInputSchema>;
 
+export const SetMembershipStatusInputSchema = z.object({
+  actorId: UserIdSchema,
+  actorEmail: z.string().email().optional().default(""),
+  institutionId: InstitutionIdSchema,
+  userId: UserIdSchema,
+  status: MembershipStatusSchema,
+});
+export type SetMembershipStatusInput = z.infer<typeof SetMembershipStatusInputSchema>;
+
 export interface InstitutionRepository {
   listActiveInstitutions(): Promise<readonly Institution[]>;
   listAllInstitutions(): Promise<readonly Institution[]>;
@@ -98,6 +107,8 @@ export interface InstitutionRepository {
   upsertMembership(input: { institutionId: InstitutionId; userId: string; role: MembershipRole; status: MembershipStatus; isActive: boolean }): Promise<InstitutionMembership>;
   getMembership(institutionId: InstitutionId, userId: string): Promise<InstitutionMembership | null>;
   listMembershipsForUser(userId: string): Promise<readonly InstitutionMembership[]>;
+  listMembershipsByInstitution(institutionId: InstitutionId): Promise<readonly InstitutionMembership[]>;
+  setMembershipStatus(input: { institutionId: InstitutionId; userId: string; status: MembershipStatus }): Promise<InstitutionMembership | null>;
   setActiveInstitution(userId: string, institutionId: InstitutionId | null): Promise<void>;
   setAccountType(userId: string, accountType: 'student' | 'independent'): Promise<void>;
   getActiveInstitutionForUser(userId: string): Promise<Institution | null>;

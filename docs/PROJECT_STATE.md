@@ -16,7 +16,8 @@ Phase 1 foundation verified at DB/service level: multi-tenancy migration applied
 - Migration 0007 applied (approved): tightened institution SELECT RLS to `status='active'` only.
 - Fixed service/repo bugs: join rejects suspended/non-active institutions; active institution listing excludes suspended.
 - Institution module: `src/modules/institution/*` (domain/errors/postgres repo/service/server instance).
-- Platform admin institutions UI: `/admin/institutions` + actions + nav link.
+- Platform admin institutions UI: `/admin/institutions` + create/status/assign-admin actions.
+- Scoped institution console: `/institution` (verified institution admin/moderator) with membership verification/suspension actions.
 - Onboarding: `/onboarding` (select active institution or independent learner) + server actions.
 - App shell shows active institution name (safe fallback).
 - Demo data created (clearly marked): Demo University A (Test), Demo University B (Test), both active.
@@ -29,11 +30,11 @@ Phase 1 foundation verified at DB/service level: multi-tenancy migration applied
 - Runtime smoke: login 200; protected routes redirect unauthenticated.
 
 ## Work in progress / next
-- Membership verification/management flows (platform/institution admin).
-- Institution admin appointment UI + scoped `/institution` console.
-- Academic structure (faculty/department/programme/levels/courses).
-- Complete onboarding academic profile capture.
+- Add real authorization tests for new membership-status service paths (institution admin vs non-admin vs cross-institution) in repo tests.
+- Academic structure (faculty/department/programme/levels/courses) schema + UI.
+- Complete onboarding academic profile capture and persistence.
 - Tenant-scoped content (announcements/events/resources/communities) with real tests.
+- Student dashboard integration by institution context.
 
 ## Known blockers / risks
 - DB role has BYPASSRLS (postgres) — RLS not enforced for app pg pool; server-side enforcement is the real boundary (must keep tests).
@@ -45,4 +46,4 @@ Phase 1 foundation verified at DB/service level: multi-tenancy migration applied
 - Branch `main` synced with origin; local uncommitted changes present (foundation slice + docs + migrations).
 
 ## Exact next implementation action
-Add institution admin assignment + membership verification actions/UI (platform admin can assign institution admin; institution admin can verify/reject/suspend student memberships), then create scoped `/institution` console route with server-side role checks and real negative tests.
+Add repo-gated integration tests for institution admin/membership verification authorization (cross-institution manager cannot manage other institution, non-manager cannot list/update, platform admin can). Then implement academic structure + onboarding academic profile capture.

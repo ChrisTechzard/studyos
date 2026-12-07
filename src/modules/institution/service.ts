@@ -3,6 +3,7 @@ import {
   CreateInstitutionInputSchema,
   JoinInstitutionInputSchema,
   SetInstitutionStatusInputSchema,
+  SetMembershipStatusInputSchema,
   UpdateAcademicProfileInputSchema,
   type Institution,
   type InstitutionMembership,
@@ -142,6 +143,58 @@ export class InstitutionService {
     const updated = await this.repository.updateAcademicProfile(parsed);
     if (!updated) throw new InstitutionNotFoundError("Membership not found.");
     return updated;
+  }
+
+  async listInstitutionMemberships(actor: { id: string; email: string }, institutionId: string): Promise<readonly InstitutionMembership[]> {
+    await this.requireInstitutionManager(actor, institutionId);
+    return this.repository.listMembershipsByInstitution(institutionId);
+  }
+
+  async setMembershipStatus(input: unknown): Promise<InstitutionMembership> {
+    const parsed = SetMembershipStatusInputSchema.parse(input);
+    await this.requireInstitutionManager({ id: parsed.actorId, email: parsed.actorEmail ?? "" }, parsed.institutionId);
+    const target = await this.repository.getMembership(parsed.institutionId, parsed.userId);
+    if (!target) throw new InstitutionNotFoundError("Membership not found.");
+    // prevent demoting/removing last-resort safety: institution admins cannot change own status via this flow
+    if (target.userId === parsed.actorId && target.role === "institution_admin") {
+      throw new InstitutionAuthorizationError("You cannot change your own institution admin membership status.");
+    }
+    // only platform admin can change institution_admin role holders' status
+    const isPlatform = await this.isPlatformAdmin({ id: parsed.actorId, email: parsed.actorEmail ?? "" });
+    if (target.role !== "student" && !isPlatform) {
+      throw new InstitutionAuthorizationError("Only a platform administrator can change privileged memberships.");
+    }
+    const updated = await this.repository.setMembershipStatus({ institutionId: parsed.institutionId, userId: parsed.userId, status: parsed.status });
+    if (!updated) throw new InstitutionNotFoundError("Membership not found.");
+    await this.repository.createAudit({
+      actorId: parsed.actorId,
+      institutionId: parsed.institutionId,
+      action: "membership.status",
+      targetType: "membership",
+      targetId: updated.id,
+      detail: { userId: parsed.userId, status: parsed.status, role: target.role },
+    });
+    return updated;
+  }
+
+  async getManagedInstitutionForUser(actor: { id: string; email: string }): Promise<{ institution: Institution; membership: InstitutionMembership } | null> {
+    const memberships = await this.repository.listMembershipsForUser(actor.id);
+    const manager = memberships.find((m) => (m.role === "institution_admin" || m.role === "academic_moderator") && m.status === "verified");
+    if (!manager) {
+      // platform admin has no implicit institution scope
+      return null;
+    }
+    const institution = await this.repository.getById(manager.institutionId);
+    if (!institution) return null;
+    return { institution, membership: manager };
+  }
+
+  private async requireInstitutionManager(actor: { id: string; email: string }, institutionId: string): Promise<void> {
+    if (await this.isPlatformAdmin(actor)) return;
+    const membership = await this.repository.getMembership(institutionId, actor.id);
+    if (!membership || membership.status !== "verified" || (membership.role !== "institution_admin" && membership.role !== "academic_moderator")) {
+      throw new InstitutionAuthorizationError("Institution administrator access required.");
+    }
   }
 
   private async requirePlatformAdmin(actor: { id: string; email: string }): Promise<void> {
