@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { isAuthConfigured } from "@/lib/env";
 import { UserIdSchema, type UserId } from "@/modules/study/domain";
@@ -8,7 +9,7 @@ export interface CurrentUser {
   readonly email: string;
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!isAuthConfigured()) {
     return null;
   }
@@ -24,7 +25,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     id: UserIdSchema.parse(data.user.id),
     email: data.user.email ?? "",
   };
-}
+});
 
 /** Redirects unauthenticated requests; never trusts a client-provided user id. */
 export async function getAuthenticatedOwnerId(): Promise<UserId> {

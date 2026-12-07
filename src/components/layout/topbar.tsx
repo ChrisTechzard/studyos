@@ -5,9 +5,10 @@ import { CalendarDays, GraduationCap, Search, Settings } from "lucide-react";
 
 type TopbarProps = {
   readonly userInitial: string;
+  readonly institutionName?: string | null;
 };
 
-export function Topbar({ userInitial }: TopbarProps) {
+export function Topbar({ userInitial, institutionName = null }: TopbarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/60 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -17,7 +18,7 @@ export function Topbar({ userInitial }: TopbarProps) {
           </div>
           <div className="leading-none">
             <p className="text-base font-bold tracking-tight text-foreground">StudyOS</p>
-            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Learn smarter</p>
+            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{institutionName ?? "Learn smarter"}</p>
           </div>
         </Link>
 

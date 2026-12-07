@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import type { Route } from "next";
 import { usePathname } from "next/navigation";
-import { FileMusic, LayoutDashboard, Users, UsersRound } from "lucide-react";
+import { Building2, FileMusic, LayoutDashboard, Users, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: ReadonlyArray<{ href: Route; label: string; icon: typeof LayoutDashboard; exact: boolean }> = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/admin/users", label: "Users", icon: UsersRound, exact: false },
+  { href: "/admin/institutions" as Route, label: "Institutions", icon: Building2, exact: false },
   { href: "/admin/groups", label: "Groups", icon: Users, exact: false },
   { href: "/admin/content", label: "Content", icon: FileMusic, exact: false },
-] as const;
+];
 
 export function AdminNav() {
   const pathname = usePathname();
